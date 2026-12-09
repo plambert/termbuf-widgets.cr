@@ -150,6 +150,12 @@ module TermBuf::Widgets
         false
       end
 
+      # Whether `Enter` on the row does something of the row's own, whatever
+      # the form does with a line handed over.
+      def acts_on_enter? : Bool
+        false
+      end
+
       # Called as the keyboard leaves the row.
       def leave : Nil
       end
@@ -286,6 +292,10 @@ module TermBuf::Widgets
         @input.toggle
         true
       end
+
+      def acts_on_enter? : Bool
+        true
+      end
     end
 
     # A row holding one of a few strings.
@@ -324,6 +334,10 @@ module TermBuf::Widgets
         @input.cycle
         true
       end
+
+      def acts_on_enter? : Bool
+        true
+      end
     end
 
     # A row holding an integer, held to a range by a `NumberField`.
@@ -359,6 +373,11 @@ module TermBuf::Widgets
 
       def leave : Nil
         @input.settle
+      end
+
+      # `Enter` takes the typed number.
+      def acts_on_enter? : Bool
+        true
       end
 
       # A number row takes digits and a minus sign.

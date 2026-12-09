@@ -17,6 +17,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Form#submit_keys` hand the form over from any row, a button or a text area included. They are
   `Ctrl+Enter` and `Alt+Enter` by default. `Form.new submit_keys:` and `#submit_keys=` take others,
   and an empty list binds none.
+- `Context#decline` gives a key back from inside a binding's action, so it goes on to each widget's
+  `#handle` as though nothing were bound. `Widget#claims_key?` says whether the widget with the
+  keyboard acts on a key itself. It answers for every key `#takes_text?` takes. `TextArea` adds
+  `Enter` and its accept keys, and `Form` adds `Enter` on a row that acts on it.
 
 ### Changed
 
@@ -34,6 +38,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to keep the old behavior.
 - `Form` treats `TextArea::Accepted` as it treats `Field::Accepted`: it submits while
   `#submit_on_enter?`, and leaves the message to carry on.
+- A `Dialog`'s default key gives the key back when the widget with the keyboard claims it. `Enter`
+  in a `TextArea` inside a dialog breaks the line, and `Enter` on a form's toggle, choice or number
+  row, or on a text row of a form that submits on `Enter`, goes to the form. A plain `Field` and
+  everything else still press the default action.
 
 ## [0.12.0] - 2026-10-20
 

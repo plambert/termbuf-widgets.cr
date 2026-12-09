@@ -48,12 +48,26 @@ module TermBuf::Widgets
     # Whether anything has claimed the event.
     getter? consumed : Bool = false
 
+    # Whether the binding answering the event gave it back. See `#decline`.
+    getter? declined : Bool = false
+
     def initialize(@router : Router, @event : Event, @target : Widget? = nil)
     end
 
     # Claims the event, which stops the walk.
     def consume : Nil
       @consumed = true
+    end
+
+    # Gives a key back from inside a binding's action. The key then goes on to
+    # each widget's `Widget#handle`, as though nothing had been bound to it.
+    #
+    # A catch-all binding, such as a dialog's default key, calls this when the
+    # widget with the keyboard has a use of its own for the key. See
+    # `Widget#claims_key?`.
+    def decline : Nil
+      @consumed = false
+      @declined = true
     end
 
     # Sends every positioned event to *widget* until it lets go, which is what
@@ -248,7 +262,7 @@ module TermBuf::Widgets
       chain.first?.try(&.takes_text?(event.key)) || false
     end
 
-    # Whether a binding claimed the key. Also true while the matcher is holding
+    # Whether a binding claimed the key and kept it. Also true while the matcher is holding
     # the first keys of a sequence, since those belong to the binding rather
     # than to whatever the widget does with ordinary input.
     private def fired?(event : Event, chain : Array(Widget), context : Context) : Bool
@@ -263,7 +277,7 @@ module TermBuf::Widgets
 
       context.consume
       binding.action.call context
-      true
+      !context.declined?
     end
 
     # The keymaps in scope, innermost first, the focus scope's last.

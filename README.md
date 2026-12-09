@@ -321,6 +321,7 @@ way keeps its claim on the next key.
 | Call | Does |
 | --- | --- |
 | `#consume` | claims the event, which stops the walk |
+| `#decline` | from inside a binding's action, gives the key back so it goes on to each `#handle` |
 | `#capture(widget)` | sends every positioned event to that widget until `#release`, which is what a drag needs |
 | `#focus`, `#tree`, `#router` | the focus stack, the tree, and the router doing the dispatch |
 
@@ -681,6 +682,13 @@ dialog.open app
 
 Widgets::HelpOverlay.install app
 ```
+
+A dialog's default key, `Enter` unless it is given another, presses the default action wherever
+the keyboard is in the dialog. It gives the key back when the widget with the keyboard, or a parent
+inside the dialog, answers `Widget#claims_key?` for it. A `TextArea` claims `Enter` to break the
+line, and a `Form` claims it on a toggle, choice or number row, and on a text row while it submits
+on `Enter`. A plain `Field` does not, so a dialog asking for one line still answers on `Enter` with
+the text in place.
 
 `Dialog.confirm` and `Dialog.alert` are the two everyone writes anyway.
 `HelpOverlay.install` binds the overlay to `F1` and `?` by merging them into `App#keymap`, which

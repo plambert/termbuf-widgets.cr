@@ -56,10 +56,13 @@ module TermBuf::Widgets
     # The key that presses the default action, or `nil` to leave it alone.
     #
     # It is bound at the dialog rather than at the button, so it fires wherever
-    # the keyboard is in the dialog. A binding is answered before any widget's
-    # `Widget#handle`, so a dialog holding something that wants `Enter` for
-    # itself — a `Field`, a `TextArea` — should be given a different key or
-    # none.
+    # the keyboard is in the dialog, except where the widget with the keyboard
+    # has a use of its own for the key. When it or a parent inside the dialog
+    # answers `Widget#claims_key?` for it, the binding gives the key back and
+    # that widget gets it: a `TextArea` breaks the line, and a `Form` toggles a
+    # row or submits. A plain `Field` makes no claim on `Enter`, so a dialog
+    # asking for one line still answers on `Enter` with the text in place. A
+    # button binds `Enter` itself, so the focused button is the one pressed.
     getter default_key : Key?
 
     # The key that takes the dialog down unanswered, or `nil` for one that
@@ -178,8 +181,30 @@ module TermBuf::Widgets
       map = Bindings.new
       map.bind cancel, "close the dialog", ->(_context : Context) { close_with nil } if cancel
       map.bind default, "press the default action",
-        ->(_context : Context) { activate_default } if default
+        ->(context : Context) { default_or_decline context } if default
       map
+    end
+
+    # Presses the default action, unless the widget with the keyboard, or a
+    # parent of it inside the dialog, claims the key for itself.
+    private def default_or_decline(context : Context) : Nil
+      event = context.event
+      if event.is_a?(Events::Key) && claimed_inside?(event.key, context.focus.current)
+        context.decline
+      else
+        activate_default
+      end
+    end
+
+    private def claimed_inside?(key : Key, held : Widget?) : Bool
+      node = held
+      while node && !node.same?(self)
+        return true if node.claims_key? key
+
+        node = node.parent
+      end
+
+      false
     end
 
     # A dialog asking a question with two answers, already open on *app*.

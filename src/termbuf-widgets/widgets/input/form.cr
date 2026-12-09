@@ -842,6 +842,18 @@ module TermBuf::Widgets
       true
     end
 
+    # Whether the form acts on *key* where the keyboard is: `Enter` on a row
+    # that toggles, cycles or takes a number on it, and on a text row while
+    # `#submit_on_enter?`.
+    def claims_key?(key : Key) : Bool
+      return false unless key.is?(Key::Name::Enter) && key.modifiers.none?
+
+      row = focused_row
+      return false unless row
+
+      row.acts_on_enter? || (@submit_on_enter && row.typing?)
+    end
+
     # The form's bindings, less any on a printable key the row with the
     # keyboard takes as text, which the row's widget gets instead.
     def keymap : Bindings?

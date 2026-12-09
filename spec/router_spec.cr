@@ -175,6 +175,20 @@ Spectator.describe TermBuf::Widgets::Router do
       expect(fired).to eq 1
     end
 
+    it "hands a key a binding declined on to the widgets" do
+      router, _, root, panel, leaf = nested
+      fired = 0
+      panel.keymap = Bindings.build do |map|
+        map.bind TermBuf::Key.character('a'), "maybe", ->(context : Context) { fired += 1; context.decline }
+      end
+      leaf.on_handle = ->(_event : TermBuf::Event, context : Context) { context.consume }
+
+      expect(router.dispatch(key('a'))).to be_true
+      expect(fired).to eq 1
+      expect(leaf.seen.size).to eq 1
+      expect(root.seen).to be_empty
+    end
+
     it "holds the first key of a sequence and fires on the last" do
       router, _, _, _, leaf = nested
       fired = 0

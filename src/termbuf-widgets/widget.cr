@@ -467,6 +467,22 @@ module TermBuf::Widgets
       false
     end
 
+    # Whether this widget, or the widget with the keyboard under it, does
+    # something of its own with *key*.
+    #
+    # A binding that would take a key from wherever the keyboard is in a
+    # container asks this of the focused widget and each parent up to the
+    # container, and gives the key back with `Context#decline` when one says
+    # yes. `Dialog`'s default key is that binding. *key* goes to `#handle`
+    # then, so answer `true` only for a key `#handle` acts on.
+    #
+    # Every key `#takes_text?` takes, by default. `TextArea` adds `Enter`, which
+    # breaks the line, and its accept keys. `Form` adds `Enter` on a row that
+    # acts on it.
+    def claims_key?(key : Key) : Bool
+      takes_text? key
+    end
+
     # What this widget does with an event no binding in the chain claimed.
     #
     # Call `Context#consume` to stop the event here; answering without
