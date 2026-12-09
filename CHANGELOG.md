@@ -14,6 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Field::Changed` carries the field and its text after every key or paste that changed the text,
   completion included, which is what a live filter follows. Setting `#text` sends nothing.
   `TextArea::Changed` already did the same for a text area.
+- `Form#submit_keys` hand the form over from any row, a button or a text area included. They are
+  `Ctrl+Enter` and `Alt+Enter` by default. `Form.new submit_keys:` and `#submit_keys=` take others,
+  and an empty list binds none.
 
 ### Changed
 
@@ -26,6 +29,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the way `KeywordList::Entry` declines `,`.
 - A `Field` now emits `Field::Changed` as it is typed into. A parent that treated any message from
   a field as the line being over should match `Field::Accepted` instead.
+- A form binds `Ctrl+Enter` and `Alt+Enter` to `#submit`. A text area in a form therefore submits
+  the form on those keys rather than emitting `TextArea::Accepted`. Pass `submit_keys: [] of Key`
+  to keep the old behavior.
+- `Form` treats `TextArea::Accepted` as it treats `Field::Accepted`: it submits while
+  `#submit_on_enter?`, and leaves the message to carry on.
 
 ## [0.12.0] - 2026-10-20
 

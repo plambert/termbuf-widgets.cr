@@ -595,6 +595,11 @@ form.add "colour", Widgets::Combobox.new(Widgets::Option.all(%w[amber azure beig
 `Option` is what a list shows against what the application gets back, which are rarely the same
 thing: `Option.all` labels each value by `#to_s`, and `Option.new("ssh", 22)` says both.
 
+`Form#submit_keys` submit the form from any row, a button or a text area included. They are
+`Ctrl+Enter` and `Alt+Enter` unless the form is built with `submit_keys:` or given others with
+`#submit_keys=`, and an empty list binds none. A `TextArea` handing its text over submits the form
+the way `Enter` in a field does, while `#submit_on_enter?`.
+
 `Enter` cannot hand a `TextArea` over, because it is what puts the line break in. Only a terminal
 speaking the kitty keyboard protocol can report `Ctrl+Enter`: `Enter` is the byte `0x0D` and
 control does not change it. `TextArea.default_accept_keys` is therefore both `Ctrl+Enter` and

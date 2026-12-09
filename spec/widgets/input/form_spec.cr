@@ -332,6 +332,129 @@ Spectator.describe TermBuf::Widgets::Form do
     end
   end
 
+  describe "the submit keys" do
+    it "submits from any row on Alt+Enter" do
+      form = Form.new
+      first = Field.new
+      second = Field.new
+      form.add "first", first
+      form.add "second", second
+      root = rooted form
+      made = app root
+      Fixtures.type made, "one"
+      Fixtures.presses made, "Alt+Enter"
+
+      expect(root.of(Form::Submitted).map &.values).to eq [{"first" => "one", "second" => ""}]
+      expect(first.text).to eq "one"
+    end
+
+    it "submits on Ctrl+Enter from a button" do
+      form, name, _ = two_fields
+      name.text = "yakko"
+      root = rooted form
+      made = app root
+      made.focus.focus form.cancel_button
+      Fixtures.presses made, "Ctrl+Enter"
+
+      expect(root.of(Form::Submitted).size).to eq 1
+      expect(root.of(Form::Cancelled)).to be_empty
+    end
+
+    it "submits from a toggle row" do
+      form = Form.new actions: false
+      form.toggle "on", "Switch", value: true
+      form.text "name", "Name", value: "x"
+      root = rooted form
+      made = app root
+      Fixtures.presses made, "Alt+Enter"
+
+      expect(root.of(Form::Submitted).map &.values).to eq [{"on" => "true", "name" => "x"}]
+    end
+
+    it "submits from a text area rather than breaking the line" do
+      form = Form.new submit_on_enter: false
+      area = TermBuf::Widgets::TextArea.new "one"
+      form.add "notes", area
+      root = rooted form
+      made = app root
+      made.focus.focus area
+      Fixtures.presses made, "Alt+Enter"
+
+      expect(root.of(Form::Submitted).map &.values).to eq [{"notes" => "one"}]
+      expect(area.text).to eq "one"
+    end
+
+    it "takes the keys it is given instead" do
+      form = Form.new submit_keys: TermBuf::Key.parse("Ctrl+S")
+      form.add "name", Field.new
+      root = rooted form
+      made = app root
+      Fixtures.presses made, "Alt+Enter"
+
+      expect(root.of(Form::Submitted)).to be_empty
+
+      Fixtures.presses made, "Ctrl+S"
+
+      expect(root.of(Form::Submitted).size).to eq 1
+    end
+
+    it "swaps the keys when they are set again" do
+      form = Form.new
+      form.add "name", Field.new
+      form.submit_keys = TermBuf::Key.parse("Ctrl+S")
+      root = rooted form
+      made = app root
+      Fixtures.presses made, "Alt+Enter"
+      Fixtures.presses made, "Ctrl+Enter"
+
+      expect(root.of(Form::Submitted)).to be_empty
+      expect(form.keymap.try(&.bindings.map(&.to_s))).to contain "Ctrl+S"
+      expect(form.keymap.try(&.bindings.map(&.to_s))).to contain "Up"
+
+      Fixtures.presses made, "Ctrl+S"
+
+      expect(root.of(Form::Submitted).size).to eq 1
+    end
+
+    it "binds none for an empty list" do
+      form = Form.new submit_keys: [] of TermBuf::Key
+      area = TermBuf::Widgets::TextArea.new "one"
+      form.add "notes", area
+      root = rooted form
+      made = app root
+      made.focus.focus area
+      Fixtures.presses made, "Alt+Enter"
+
+      expect(root.of(TermBuf::Widgets::TextArea::Accepted).size).to eq 1
+    end
+  end
+
+  describe "a text area handing its text over" do
+    def with_area(submit_on_enter : Bool?) : {Log, Fixtures::TestApp}
+      form = Form.new submit_on_enter: submit_on_enter, submit_keys: [] of TermBuf::Key
+      area = TermBuf::Widgets::TextArea.new "one"
+      form.add "notes", area
+      root = rooted form
+      made = app root
+      made.focus.focus area
+      Fixtures.presses made, "Alt+Enter"
+      {root, made}
+    end
+
+    it "submits the form, as Enter in a field does" do
+      root, _ = with_area nil
+
+      expect(root.of(Form::Submitted).map &.values).to eq [{"notes" => "one"}]
+      expect(root.of(TermBuf::Widgets::TextArea::Accepted).size).to eq 1
+    end
+
+    it "does nothing when the form is told not to submit on Enter" do
+      root, _ = with_area false
+
+      expect(root.of(Form::Submitted)).to be_empty
+    end
+  end
+
   describe "giving up" do
     it "says so when the Cancel button is pressed" do
       form, _, _ = two_fields
