@@ -679,7 +679,7 @@ Widgets::HelpOverlay.install app
 
 `Dialog.confirm` and `Dialog.alert` are the two everyone writes anyway.
 `HelpOverlay.install` binds the overlay to `F1` and `?` by merging them into `App#keymap`, which
-leaves whatever was bound there.
+leaves whatever was bound there. A field with the keyboard still types `?`.
 
 ## The application
 
