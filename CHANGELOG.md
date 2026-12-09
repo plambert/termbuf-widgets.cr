@@ -49,6 +49,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   into view and emits `Table::Selected`, unless no rows are left. The table is laid out again, so
   one sized to fit follows the number of rows. `VirtualList#rows=` holds its selection the same
   way.
+- A leaf sized `fit` lays the tree out again when its content changes size, with no call to
+  `#invalidate_layout`. `Layout::Tree#layout_if_needed` measures each visible leaf sized `fit`
+  again and lays the tree out when the answer differs from the last layout's.
+  `Layout::Tree#content_changed?` asks the same question. A clean frame costs one measurement per
+  such leaf.
 
 ## [0.12.0] - 2026-10-20
 

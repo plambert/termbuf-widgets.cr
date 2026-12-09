@@ -205,6 +205,13 @@ tree dirty. `Layout::Tree.verify_invalidation = true` lays a clean tree out agai
 frame and raises `Layout::MissedInvalidation` when a rectangle moved without anything having said
 so. It doubles the cost of a clean frame; specs run with it on.
 
+A leaf sized `fit` takes its size from its content, and its content can change without a setter: a
+line of text that got longer, a count that gained a digit. `#layout_if_needed` therefore asks every
+visible leaf sized `fit` to measure itself again, `#intrinsic_width` for a fit width and
+`#height_for_width` for a fit height, and lays the tree out when an answer differs from the last
+layout's. `#content_changed?` asks the same question. A widget whose size comes from its content
+need not call `#invalidate_layout` when the content changes.
+
 The engine itself is `Layout::Engine`, a whole-cell reimplementation of the one in
 [Clay](https://github.com/nicbarker/clay): six passes over the tree, then a seventh for the floats.
 
@@ -509,8 +516,8 @@ in it and an optional block for the style to draw that in. Cells are cut with an
 measured under the tree's width policy, so a row with an emoji in it still lines up.
 
 `Table#rows=` points a table at new rows and lays it out again. The selection is held inside them,
-and a selection that had to move is brought into view and says `Table::Selected`. `VirtualList#rows=`
-holds its selection the same way.
+and a selection that had to move is brought into view and says `Table::Selected`.
+`VirtualList#rows=` holds its selection the same way.
 
 `Nodes#leaf?` is asked separately from `#children` so that the expensive question is asked only for
 a node somebody opened. Children are asked for once, the first time a node is expanded.

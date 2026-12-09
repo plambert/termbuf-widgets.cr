@@ -193,6 +193,18 @@ module TermBuf::Widgets
     # The smallest this widget and its content can be, as `{width, height}`.
     getter min_size : {Int32, Int32} = {0, 0}
 
+    # What `#intrinsic_width` answered at the last layout, or `nil` before
+    # the first. Set by the engine for a leaf.
+    #
+    # :nodoc:
+    property measured_width : Layout::Intrinsic? = nil
+
+    # The width `#height_for_width` was asked at in the last layout and the rows
+    # it answered, or `nil` before the first. Set by the engine for a leaf.
+    #
+    # :nodoc:
+    property measured_height : {Int32, Int32}? = nil
+
     # :nodoc:
     def rect=(rect : Rect) : Rect
       @rect = rect

@@ -9,6 +9,11 @@ module TermBuf::Widgets::Layout
   # marks it dirty, and `#layout_if_needed` is what a frame calls before
   # drawing.
   #
+  # A leaf sized to its content is the exception, because its content can
+  # change without a setter. `#layout_if_needed` measures every visible leaf
+  # sized `fit` again and lays the tree out when the answer differs from the
+  # last layout's. See `#content_changed?`.
+  #
   #     tree = Layout::Tree.new root, Rect.full(columns, rows)
   #     tree.layout_if_needed
   #     root.each_in_tree { |widget| widget.draw screen.view(widget.rect) }
@@ -154,14 +159,15 @@ module TermBuf::Widgets::Layout
       end
     end
 
-    # Lays the tree out if anything has changed since the last one.
+    # Lays the tree out if anything has changed since the last one, its
+    # content included. See `#content_changed?`.
     #
     # With `.verify_invalidation` on, a clean tree is laid out anyway and the
     # result compared against what it already held; a difference means
     # something changed geometry behind the setters' backs, and raises
     # `MissedInvalidation`.
     def layout_if_needed : Nil
-      if @dirty
+      if @dirty || content_changed?
         layout
         return
       end
@@ -173,6 +179,42 @@ module TermBuf::Widgets::Layout
       collect_floats
       Engine.run self
       verify before
+    end
+
+    # Whether a visible leaf sized to fit measures differently from the last
+    # layout.
+    #
+    # A leaf whose width is `Sizing::Mode::Fit` is asked its
+    # `Widget#intrinsic_width` again, and one whose height is is asked its
+    # `Widget#height_for_width` at the width it was laid out at. A text line
+    # that got longer then takes its new width with no call to
+    # `Widget#invalidate_layout`. Each clean frame costs one measurement per
+    # such leaf. A leaf sized any other way is not asked, since its content
+    # does not set its size.
+    def content_changed? : Bool
+      changed_under? @root
+    end
+
+    private def changed_under?(widget : Widget) : Bool
+      return false if widget.hidden?
+      return remeasured?(widget) if widget.leaf?
+
+      widget.children.any? { |child| changed_under? child }
+    end
+
+    private def remeasured?(widget : Widget) : Bool
+      if widget.width.mode.fit?
+        measured = widget.measured_width
+        return true if measured && widget.intrinsic_width(@policy) != measured
+      end
+
+      return false unless widget.height.mode.fit?
+
+      seen = widget.measured_height
+      return false unless seen
+
+      room, rows = seen
+      Math.max(0, widget.height_for_width(room, @policy)) != rows
     end
 
     private def verify(before : Hash(Widget, Rect)) : Nil
