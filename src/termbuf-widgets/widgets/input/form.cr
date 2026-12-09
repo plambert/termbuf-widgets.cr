@@ -100,11 +100,11 @@ module TermBuf::Widgets
   # so an application can rebind them. Whatever else a row's widget binds, it
   # keeps.
   #
-  # A binding on a printable key fires before the row's widget sees the key.
-  # The form drops its own bindings on a key the row with the keyboard takes
-  # as text, so `j` bound on the form still types a `j` into a text row. A
-  # host that binds printable keys around the form asks `#typing?` or hands
-  # the key over with `#type`.
+  # A key the row's widget takes as text goes to the widget ahead of every
+  # binding, the form's and the application's included. See
+  # `Widget#takes_text?`. So `j` bound on the form or on the application
+  # still types a `j` into a text row, and a digit still goes into a number
+  # row. A letter at a number row meets the bindings first.
   #
   # ### Handing it over
   #
@@ -118,7 +118,14 @@ module TermBuf::Widgets
   # every refused field is drawn under the window while `#summary?`.
   #
   # `#submit_on_enter?` makes `Enter` in any field do what `Submit` does. It is
-  # on by default for a form with buttons and off for one without.
+  # on by default for a form with buttons and off for one without. A line
+  # handed over by a `TextArea` counts as `Enter` in a field.
+  #
+  # `#submit_keys` submit the form from any row, a text area included, and
+  # from its buttons. They are `Ctrl+Enter` and `Alt+Enter` unless the form is
+  # given others, because a terminal without the kitty keyboard protocol
+  # reports `Ctrl+Enter` as a plain `Enter`. They are bound in the form's
+  # keymap, so they fire whatever the row's widget does with the key.
   class Form < Widget
     include Attached
     include Interactive
@@ -261,8 +268,17 @@ module TermBuf::Widgets
     # Rules about the form as a whole, asked with every text at once.
     property rules = [] of Rule
 
-    # Whether `Enter` in a field hands the form over.
+    # Whether `Enter` in a field, or a `TextArea` handing its text over, hands
+    # the form over.
     property? submit_on_enter : Bool
+
+    # The keys that hand the form over from anywhere in it. See
+    # `#submit_keys=`.
+    getter submit_keys : Array(Key)
+
+    # The bindings `#submit_keys` made, so that setting new ones takes these
+    # out of the keymap.
+    @submit_bindings = [] of Keymap::Binding(Action)
 
     # Whether the line naming every refused field is drawn.
     property? summary : Bool
@@ -297,6 +313,7 @@ module TermBuf::Widgets
     def initialize(actions : Bool = true,
                    label_position : LabelPosition? = nil,
                    submit_on_enter : Bool? = nil,
+                   submit_keys : Array(Key)? = nil,
                    summary : Bool = true,
                    gap : Int32 = 0,
                    submit_text : String = SUBMIT,
@@ -315,6 +332,7 @@ module TermBuf::Widgets
                    style : Style? = nil)
       @label_position = label_position
       @submit_on_enter = submit_on_enter.nil? ? actions : submit_on_enter
+      @submit_keys = [] of Key
       @summary = summary
       @error_style = error_style
       @header_style = header_style
@@ -352,6 +370,32 @@ module TermBuf::Widgets
 
       @sections << Section.new(self, nil)
       self.keymap = Form.row_keys self
+      self.submit_keys = submit_keys || Form.default_submit_keys
+    end
+
+    # The keys that hand a form over unless it is given others: `Ctrl+Enter`,
+    # and `Alt+Enter` for a terminal that cannot report `Ctrl+Enter`.
+    def self.default_submit_keys : Array(Key)
+      Key.parse("Ctrl+Enter") + Key.parse("Alt+Enter")
+    end
+
+    # Binds *keys* in the form's keymap to `#submit`, in place of the keys
+    # bound before. An empty array binds none.
+    #
+    # Each key is one binding, so `Key.parse("Ctrl+S Alt+Enter")` is two keys
+    # rather than a sequence.
+    def submit_keys=(keys : Array(Key)) : Array(Key)
+      map = Bindings.new
+      @keymap.try do |held|
+        held.bindings.each { |binding| map.bind binding unless @submit_bindings.includes? binding }
+      end
+
+      @submit_bindings = keys.map do |key|
+        map.bind key, "submit the form", ->(context : Context) { submit context; nil }
+      end
+      @submit_keys = keys
+      self.keymap = map
+      keys
     end
 
     # ------------------------------------------------------- the rows
@@ -767,14 +811,10 @@ module TermBuf::Widgets
     # Whether *key* is one a person types as text: a character with no
     # `Ctrl`, `Alt` or `Super` held.
     def self.printable?(key : Key) : Bool
-      key.character? && !key.ctrl? && !key.alt? && !key.super?
+      Widget.printable? key
     end
 
     # Whether the row with the keyboard takes free text, as a text row does.
-    #
-    # A binding on a printable key fires before the row's widget sees the
-    # key. A host that binds one, such as `j` to move down, asks this or
-    # `#type` first so that the letter still goes into a text row.
     def typing? : Bool
       focused_row.try(&.typing?) || false
     end
@@ -800,6 +840,18 @@ module TermBuf::Widgets
       row.press event.key
       context.consume
       true
+    end
+
+    # Whether the form acts on *key* where the keyboard is: `Enter` on a row
+    # that toggles, cycles or takes a number on it, and on a text row while
+    # `#submit_on_enter?`.
+    def claims_key?(key : Key) : Bool
+      return false unless key.is?(Key::Name::Enter) && key.modifiers.none?
+
+      row = focused_row
+      return false unless row
+
+      row.acts_on_enter? || (@submit_on_enter && row.typing?)
     end
 
     # The form's bindings, less any on a printable key the row with the
@@ -955,6 +1007,8 @@ module TermBuf::Widgets
         entered context
       when ValidatedField::Invalid
         entered context
+      when TextArea::Accepted
+        entered context
       when Dialog::Closed
         context.consume if rows.any? { |row| row.as?(ColorRow).try &.owns?(event.dialog) }
       else
@@ -1001,8 +1055,9 @@ module TermBuf::Widgets
       end
     end
 
-    # A line handed over in one of the fields hands the whole form over, which
-    # is what `Enter` means in a dialog of one or two fields.
+    # A line handed over in one of the fields, or a text area handing its text
+    # over, hands the whole form over, which is what `Enter` means in a dialog
+    # of one or two fields.
     #
     # The field's own message is left alone rather than claimed. It says what
     # happened to that line, and an application watching one field is entitled

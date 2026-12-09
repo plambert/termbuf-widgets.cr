@@ -401,6 +401,77 @@ Spectator.describe TermBuf::Widgets::Table do
     end
   end
 
+  describe "new rows" do
+    def strings(count : Int32) : Rows(String)
+      Rows.of(Array.new(count) { |index| "new#{index}" })
+    end
+
+    it "holds the selection inside fewer rows, and says it moved" do
+      made = table 10
+      app, seen = wired made
+      made.select 8
+      app.pump
+      seen.clear
+
+      made.rows = strings(3)
+      app.pump
+
+      expect(made.selected).to eq 2
+      expect(made.current).to eq "new2"
+      expect(seen.compact_map(&.as?(Table::Selected)).map &.index).to eq [2]
+    end
+
+    it "brings the held selection into view" do
+      made = settle table(20), 12, 4
+      made.select 19
+
+      made.rows = strings(5)
+
+      expect(made.visible_range).to contain made.selected
+    end
+
+    it "leaves a selection that still fits, and says nothing" do
+      made = table 10
+      app, seen = wired made
+      made.select 2
+      app.pump
+      seen.clear
+
+      made.rows = strings(5)
+      app.pump
+
+      expect(made.selected).to eq 2
+      expect(seen).to be_empty
+    end
+
+    it "goes to the top for no rows, and says nothing" do
+      made = table 10
+      app, seen = wired made
+      made.select 4
+      app.pump
+      seen.clear
+
+      made.rows = strings(0)
+      app.pump
+
+      expect(made.selected).to eq 0
+      expect(made.current).to be_nil
+      expect(seen).to be_empty
+    end
+
+    it "lays a table sized to fit out again" do
+      made = table 2
+      made.height = Sizing.fit
+      root = Fixtures::Box.new
+      root.add made
+      app = Fixtures::TestApp.new root, 12, 8
+      app.frame
+
+      made.rows = strings(5)
+      expect(app.tree.dirty?).to be_true
+    end
+  end
+
   describe "with a scrollbar beside it" do
     it "shows how far down the rows it has got" do
       root = TermBuf::Widgets::Panel.new direction: Layout::Direction::Row,

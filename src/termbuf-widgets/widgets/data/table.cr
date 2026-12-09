@@ -105,7 +105,7 @@ module TermBuf::Widgets
     end
 
     # Where the rows come from.
-    property rows : Rows(T)
+    getter rows : Rows(T)
 
     # The columns, left to right.
     layout_property columns : Array(Column(T)) = [] of Column(T)
@@ -377,6 +377,30 @@ module TermBuf::Widgets
     # `DataGrid` puts its sort order without the source knowing about it.
     def row_at(index : Int32) : T
       @rows.row index
+    end
+
+    # Points the table at a different source of rows, and lays it out again.
+    #
+    # The selection is held inside the new rows. When that moves it, the
+    # selection is brought into view and `Selected` is emitted, unless there
+    # are no rows left to select.
+    def rows=(rows : Rows(T)) : Rows(T)
+      @rows = rows
+      invalidate_layout
+      hold_selection
+      rows
+    end
+
+    private def hold_selection : Nil
+      count = @rows.size
+      wanted = count.zero? ? 0 : @selected.clamp(0, count - 1)
+      return if wanted == @selected
+
+      @selected = wanted
+      return if count.zero?
+
+      scroll_to @selected
+      emit Selected.new(@selected)
     end
 
     # Chooses row *index*, held inside what there is, and brings it into view.

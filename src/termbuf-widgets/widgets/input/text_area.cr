@@ -167,6 +167,17 @@ module TermBuf::Widgets
       true
     end
 
+    # Every printable key is text here, ahead of any binding around the box.
+    def takes_text?(key : Key) : Bool
+      Widget.printable? key
+    end
+
+    # `Enter` breaks the line and an accept key hands the text over, so a
+    # dialog's default key gives either back.
+    def claims_key?(key : Key) : Bool
+      super || (key.is?(Key::Name::Enter) && key.modifiers.none?) || accepts?(key)
+    end
+
     # The text as it stands, line breaks and all.
     def text : String
       @editor.text

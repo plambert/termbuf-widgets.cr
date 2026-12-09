@@ -13,7 +13,8 @@ module TermBuf::Widgets
   #     field = Field.new prompt: Field::Prompt.new("> ")
   #     root.add field
   #
-  # What comes of typing arrives as a message: `Accepted` carries the line,
+  # What comes of typing arrives as a message: `Changed` carries the text
+  # after every key or paste that changed it, `Accepted` carries the line,
   # `Cancelled` says it was abandoned, `EndOfInput` says there is no more
   # coming. A parent answers them in `Widget#handle`.
   class Field < Widget
@@ -24,6 +25,23 @@ module TermBuf::Widgets
 
       # Wrap and grow to `Field#max_rows`, then scroll.
       Grow
+    end
+
+    # The text changed under the keyboard or a paste. What a live filter
+    # follows.
+    #
+    # Sent for a key or a paste that reached the field through the router,
+    # completion included. Setting `#text` from the application sends nothing:
+    # a message is what the user did.
+    struct Changed < Message
+      # Which field it was.
+      getter field : Field
+
+      # What it now holds.
+      getter text : String
+
+      def initialize(@field : Field, @text : String)
+      end
     end
 
     # The line was handed over. Sent for `Editor::Outcome::Accepted`.
@@ -108,12 +126,17 @@ module TermBuf::Widgets
       true
     end
 
+    # Every printable key is text here, ahead of any binding around the field.
+    def takes_text?(key : Key) : Bool
+      Widget.printable? key
+    end
+
     # The line as it stands.
     def text : String
       @editor.text
     end
 
-    # Replaces the line, ending any history walk.
+    # Replaces the line, ending any history walk. Sends nothing.
     def text=(value : String) : String
       @editor.text = value
       invalidate_layout
@@ -170,11 +193,22 @@ module TermBuf::Widgets
     def handle(event : Event, context : Context) : Nil
       case event
       when Events::Key
-        press event.key
+        telling_change { press event.key }
         context.consume
       when Events::Paste
-        paste event.text
+        telling_change { paste event.text }
       end
+    end
+
+    # Runs the block, and emits `Changed` when the text is not what it was.
+    #
+    # An accepted line empties a plain field, so `Enter` sends `Changed` with
+    # the empty text after `Accepted`.
+    private def telling_change(& : ->) : Nil
+      before = text
+      yield
+      after = text
+      emit Changed.new(self, after) unless after == before
     end
 
     private def announce(outcome : Editor::Outcome) : Nil
@@ -203,7 +237,7 @@ module TermBuf::Widgets
       end
 
       self.keymap = Bindings.build do |map|
-        map.bind COMPLETE, "complete the word", ->(_context : Context) { press COMPLETE; nil }
+        map.bind COMPLETE, "complete the word", ->(_context : Context) { telling_change { press COMPLETE }; nil }
       end
     end
 

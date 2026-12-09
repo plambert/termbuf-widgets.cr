@@ -60,6 +60,17 @@ module TermBuf::Widgets
       end
     end
 
+    # The field under the chips. A comma is not text here: it adds the keyword,
+    # so it is left to the list's binding.
+    class Entry < Field
+      def takes_text?(key : Key) : Bool
+        super && key.char != SEPARATOR
+      end
+    end
+
+    # The key that adds the keyword typed so far, as `Enter` does.
+    SEPARATOR = ','
+
     # The chips, wrapped across as many rows as they need.
     #
     # A leaf rather than a widget per chip: a chip is a word in a box and
@@ -194,7 +205,7 @@ module TermBuf::Widgets
       @direction = Layout::Direction::Column
 
       @chips = Chips.new keywords
-      @field = Field.new prompt: prompt, placeholder: placeholder, border: border
+      @field = Entry.new prompt: prompt, placeholder: placeholder, border: border
       add @chips, @field
 
       @field.completions = ->(request : Completion::Request) : Completion::Result do
@@ -342,7 +353,7 @@ module TermBuf::Widgets
     private def editing : Bindings
       Bindings.build do |map|
         map.bind Key.parse("Enter"), "add this keyword", ->(_context : Context) { add_typed }
-        map.bind Key.character(','), "add this keyword", ->(_context : Context) { add_typed }
+        map.bind Key.character(SEPARATOR), "add this keyword", ->(_context : Context) { add_typed }
         map.bind Key.parse("Backspace"), "rub out", ->(_context : Context) { rub_out }
         map.bind Key.parse("Delete"), "cut", ->(_context : Context) { cut }
         map.bind Key.parse("Left"), "the chip before", ->(_context : Context) { step(-1) }

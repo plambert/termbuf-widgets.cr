@@ -48,12 +48,26 @@ module TermBuf::Widgets
     # Whether anything has claimed the event.
     getter? consumed : Bool = false
 
+    # Whether the binding answering the event gave it back. See `#decline`.
+    getter? declined : Bool = false
+
     def initialize(@router : Router, @event : Event, @target : Widget? = nil)
     end
 
     # Claims the event, which stops the walk.
     def consume : Nil
       @consumed = true
+    end
+
+    # Gives a key back from inside a binding's action. The key then goes on to
+    # each widget's `Widget#handle`, as though nothing had been bound to it.
+    #
+    # A catch-all binding, such as a dialog's default key, calls this when the
+    # widget with the keyboard has a use of its own for the key. See
+    # `Widget#claims_key?`.
+    def decline : Nil
+      @consumed = false
+      @declined = true
     end
 
     # Sends every positioned event to *widget* until it lets go, which is what
@@ -91,6 +105,13 @@ module TermBuf::Widgets
   # sequence if the same matcher sees every key of it: feeding one keymap per
   # hop would throw away the prefix between hops. Whatever the matcher does not
   # claim is offered to each widget's `Widget#handle` in turn.
+  #
+  # Typed text is the exception. When the focused widget's
+  # `Widget#takes_text?` says yes to a key, the key skips every binding and
+  # goes straight to `Widget#handle`, so a `q` bound to quit on the
+  # application still types a `q` into a field. A sequence already under way
+  # keeps its claim on the next key. Keys with `Ctrl`, `Alt` or `Super` held
+  # are never text, so a binding on one of those fires as usual.
   class Router
     include Mailbox
 
@@ -130,7 +151,7 @@ module TermBuf::Widgets
       chain = chain_from start_of(event, from)
       context = Context.new self, event, chain.first?
 
-      return true if fired? event, chain, context
+      return true if !typed?(event, chain) && fired?(event, chain, context)
 
       chain.each do |widget|
         context.widget = widget
@@ -230,7 +251,18 @@ module TermBuf::Widgets
       @tree.hit event.x, event.y
     end
 
-    # Whether a binding claimed the key. Also true while the matcher is holding
+    # Whether *event* is a key the focused widget takes as text, which goes to
+    # `Widget#handle` without any binding being asked.
+    private def typed?(event : Event, chain : Array(Widget)) : Bool
+      return false unless event.is_a? Events::Key
+
+      reset_on_focus_change
+      return false unless @matcher.pending.empty?
+
+      chain.first?.try(&.takes_text?(event.key)) || false
+    end
+
+    # Whether a binding claimed the key and kept it. Also true while the matcher is holding
     # the first keys of a sequence, since those belong to the binding rather
     # than to whatever the widget does with ordinary input.
     private def fired?(event : Event, chain : Array(Widget), context : Context) : Bool
@@ -245,7 +277,7 @@ module TermBuf::Widgets
 
       context.consume
       binding.action.call context
-      true
+      !context.declined?
     end
 
     # The keymaps in scope, innermost first, the focus scope's last.

@@ -7,6 +7,54 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `Widget#takes_text?(key)` says whether a widget holding the keyboard takes a key as typed text.
+  `Widget.printable?` says whether a key is a character with no `Ctrl`, `Alt` or `Super` held.
+- `Field::Changed` carries the field and its text after every key or paste that changed the text,
+  completion included, which is what a live filter follows. Setting `#text` sends nothing.
+  `TextArea::Changed` already did the same for a text area.
+- `Form#submit_keys` hand the form over from any row, a button or a text area included. They are
+  `Ctrl+Enter` and `Alt+Enter` by default. `Form.new submit_keys:` and `#submit_keys=` take others,
+  and an empty list binds none.
+- `Context#decline` gives a key back from inside a binding's action, so it goes on to each widget's
+  `#handle` as though nothing were bound. `Widget#claims_key?` says whether the widget with the
+  keyboard acts on a key itself. It answers for every key `#takes_text?` takes. `TextArea` adds
+  `Enter` and its accept keys, and `Form` adds `Enter` on a row that acts on it.
+
+### Changed
+
+- A key the focused widget takes as text goes straight to its `#handle`, ahead of every binding in
+  the chain and the focus scope's. `Field` and `TextArea` take every printable key, and
+  `NumberField` digits and `-`. A letter bound on the application or on an ancestor, such as `q`,
+  `/` or the `?` from `HelpOverlay.install`, no longer steals typing from a field. A modified key,
+  a named key, and the next key of a sequence already under way still meet the bindings first. A
+  widget that binds a printable key around a field of its own now has the field decline that key,
+  the way `KeywordList::Entry` declines `,`.
+- A `Field` now emits `Field::Changed` as it is typed into. A parent that treated any message from
+  a field as the line being over should match `Field::Accepted` instead.
+- A form binds `Ctrl+Enter` and `Alt+Enter` to `#submit`. A text area in a form therefore submits
+  the form on those keys rather than emitting `TextArea::Accepted`. Pass `submit_keys: [] of Key`
+  to keep the old behavior.
+- `Form` treats `TextArea::Accepted` as it treats `Field::Accepted`: it submits while
+  `#submit_on_enter?`, and leaves the message to carry on.
+- A `Dialog`'s default key gives the key back when the widget with the keyboard claims it. `Enter`
+  in a `TextArea` inside a dialog breaks the line, and `Enter` on a form's toggle, choice or number
+  row, or on a text row of a form that submits on `Enter`, goes to the form. A plain `Field` and
+  everything else still press the default action.
+
+### Fixed
+
+- `Table#rows=` holds the selection inside the new rows. A selection that had to move is brought
+  into view and emits `Table::Selected`, unless no rows are left. The table is laid out again, so
+  one sized to fit follows the number of rows. `VirtualList#rows=` holds its selection the same
+  way.
+- A leaf sized `fit` lays the tree out again when its content changes size, with no call to
+  `#invalidate_layout`. `Layout::Tree#layout_if_needed` measures each visible leaf sized `fit`
+  again and lays the tree out when the answer differs from the last layout's.
+  `Layout::Tree#content_changed?` asks the same question. A clean frame costs one measurement per
+  such leaf.
+
 ## [0.12.0] - 2026-10-20
 
 ### Added

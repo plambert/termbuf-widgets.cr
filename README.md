@@ -205,6 +205,13 @@ tree dirty. `Layout::Tree.verify_invalidation = true` lays a clean tree out agai
 frame and raises `Layout::MissedInvalidation` when a rectangle moved without anything having said
 so. It doubles the cost of a clean frame; specs run with it on.
 
+A leaf sized `fit` takes its size from its content, and its content can change without a setter: a
+line of text that got longer, a count that gained a digit. `#layout_if_needed` therefore asks every
+visible leaf sized `fit` to measure itself again, `#intrinsic_width` for a fit width and
+`#height_for_width` for a fit height, and lays the tree out when an answer differs from the last
+layout's. `#content_changed?` asks the same question. A widget whose size comes from its content
+need not call `#invalidate_layout` when the content changes.
+
 The engine itself is `Layout::Engine`, a whole-cell reimplementation of the one in
 [Clay](https://github.com/nicbarker/clay): six passes over the tree, then a seventh for the floats.
 
@@ -308,11 +315,20 @@ Bindings come first, all of them at once: the chain's keymaps go to one `Keymap:
 innermost first, because a multi-key binding is only a sequence if the same matcher sees every key
 of it. Whatever the matcher does not claim is offered to each widget's `Widget#handle` in turn.
 
+Typed text comes before the bindings. When the focused widget's `Widget#takes_text?` answers `true`
+for a key, the key skips every binding and goes straight to `#handle`. `Field` and `TextArea`
+answer `true` for every printable key, which is a character with no `Ctrl`, `Alt` or `Super` held,
+and `NumberField` for digits and `-`. So `q` bound to quit on the application still types a `q`
+into a field, and `?` from `HelpOverlay.install` still types a `?`. A modified key is never text,
+so `Ctrl+S` or `Alt+Enter` bound around a field fires as usual. A multi-key sequence already under
+way keeps its claim on the next key.
+
 `Context` is what a handler is told and how it answers:
 
 | Call | Does |
 | --- | --- |
 | `#consume` | claims the event, which stops the walk |
+| `#decline` | from inside a binding's action, gives the key back so it goes on to each `#handle` |
 | `#capture(widget)` | sends every positioned event to that widget until `#release`, which is what a drag needs |
 | `#focus`, `#tree`, `#router` | the focus stack, the tree, and the router doing the dispatch |
 
@@ -400,7 +416,7 @@ worked out from.
 | `Scrollable` | a panel that clips rather than compressing its children, so the edges do the cutting |
 | `VirtualList(T)` | a window over a `Rows(T)` source that holds no widget per row |
 | `Scrollbar` | where a `Scrolls` has got to, and a handle for moving it |
-| `Field` | one line to type on, with history, completion and a prompt |
+| `Field` | one line to type on, with history, completion and a prompt; says `Field::Changed` at every edit |
 | `PasteNotice` | a float saying a bracketed paste is arriving, so a long one is not a hung application |
 | `Border` | a box around a widget, with an optional title in the top edge |
 
@@ -499,6 +515,10 @@ table column carries a header, a `Layout::Sizing`, an alignment, a block answeri
 in it and an optional block for the style to draw that in. Cells are cut with an ellipsis and
 measured under the tree's width policy, so a row with an emoji in it still lines up.
 
+`Table#rows=` points a table at new rows and lays it out again. The selection is held inside them,
+and a selection that had to move is brought into view and says `Table::Selected`.
+`VirtualList#rows=` holds its selection the same way.
+
 `Nodes#leaf?` is asked separately from `#children` so that the expensive question is asked only for
 a node somebody opened. Children are asked for once, the first time a node is expanded.
 
@@ -568,9 +588,9 @@ form.attach app        # the color row's picker opens on the app's screen
 The rows scroll in their own window, `Up` and `Down` move between them, and the help of the row
 with the keyboard shows under the window. A form narrower than `#narrow` puts its labels above the
 inputs. `form.enable "key", false` dims a row and takes it out of the tab order. A letter bound on
-the form, such as `j`, still types into a text row. A host that binds letters around the form
-checks `form.typing?`, or calls `form.type context` to hand the key to the row, before it acts on
-one.
+the form or the application, such as `j`, still types into a text row, because a text row's field
+takes printable keys ahead of the bindings. `form.typing?` says whether the row with the keyboard
+takes free text.
 
 A form grows to the height its parent has left, as every scrolling widget does. Inside a parent
 sized to fit, such as an overlay sized to its content, give it `height: Layout::Sizing.fit`, or it
@@ -586,6 +606,11 @@ form.add "colour", Widgets::Combobox.new(Widgets::Option.all(%w[amber azure beig
 
 `Option` is what a list shows against what the application gets back, which are rarely the same
 thing: `Option.all` labels each value by `#to_s`, and `Option.new("ssh", 22)` says both.
+
+`Form#submit_keys` submit the form from any row, a button or a text area included. They are
+`Ctrl+Enter` and `Alt+Enter` unless the form is built with `submit_keys:` or given others with
+`#submit_keys=`, and an empty list binds none. A `TextArea` handing its text over submits the form
+the way `Enter` in a field does, while `#submit_on_enter?`.
 
 `Enter` cannot hand a `TextArea` over, because it is what puts the line break in. Only a terminal
 speaking the kitty keyboard protocol can report `Ctrl+Enter`: `Enter` is the byte `0x0D` and
@@ -669,9 +694,16 @@ dialog.open app
 Widgets::HelpOverlay.install app
 ```
 
+A dialog's default key, `Enter` unless it is given another, presses the default action wherever
+the keyboard is in the dialog. It gives the key back when the widget with the keyboard, or a parent
+inside the dialog, answers `Widget#claims_key?` for it. A `TextArea` claims `Enter` to break the
+line, and a `Form` claims it on a toggle, choice or number row, and on a text row while it submits
+on `Enter`. A plain `Field` does not, so a dialog asking for one line still answers on `Enter` with
+the text in place.
+
 `Dialog.confirm` and `Dialog.alert` are the two everyone writes anyway.
 `HelpOverlay.install` binds the overlay to `F1` and `?` by merging them into `App#keymap`, which
-leaves whatever was bound there.
+leaves whatever was bound there. A field with the keyboard still types `?`.
 
 ## The application
 

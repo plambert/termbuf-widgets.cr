@@ -104,10 +104,23 @@ module TermBuf::Widgets
     end
 
     # Points the list at a different source of rows, and measures again.
+    #
+    # The selection is held inside the new rows, and brought into view when
+    # that moved it.
     def rows=(rows : Rows(T)) : Rows(T)
       @rows = rows
       remeasure
+      hold_selection
       rows
+    end
+
+    private def hold_selection : Nil
+      count = @rows.size
+      wanted = count.zero? ? 0 : @selected.clamp(0, count - 1)
+      return if wanted == @selected
+
+      @selected = wanted
+      scroll_to @selected unless count.zero?
     end
 
     # Sets `#on_measure`, forgets what was measured, and lays the tree out

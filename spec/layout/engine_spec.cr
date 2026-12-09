@@ -353,6 +353,73 @@ Spectator.describe Layout::Engine do
       expect(tree.dirty?).to be_true
     end
 
+    context "a leaf sized to fit whose content changed" do
+      # A row holding a leaf sized to fit and a sibling after it, so the leaf's
+      # width shows in where the sibling lands.
+      def fitted : {Layout::Tree, Box, Box}
+        root = Box.new
+        root.direction = Layout::Direction::Row
+        leaf = Box.sized 3, 1
+        after = Box.sized 2, 1
+        root.add leaf, after
+        tree = Layout::Tree.new root, Rect.full(20, 4)
+        tree.layout_if_needed
+        {tree, leaf, after}
+      end
+
+      it "takes its new width at the next layout" do
+        tree, leaf, after = fitted
+        leaf.intrinsic = Box::Intrinsic.exact 6
+
+        expect(tree.content_changed?).to be_true
+        expect { tree.layout_if_needed }.not_to raise_error
+        expect(leaf.rect.width).to eq 6
+        expect(after.rect.x).to eq 6
+        expect(tree.content_changed?).to be_false
+      end
+
+      it "takes its new height at the next layout" do
+        root = Box.new
+        leaf = Box.sized 3, 1
+        under = Box.sized 2, 1
+        root.add leaf, under
+        tree = Layout::Tree.new root, Rect.full(20, 6)
+        tree.layout_if_needed
+
+        leaf.lines = 3
+        tree.layout_if_needed
+
+        expect(leaf.rect.height).to eq 3
+        expect(under.rect.y).to eq 3
+      end
+
+      it "is not asked again when nothing changed" do
+        tree, _, _ = fitted
+
+        expect(tree.content_changed?).to be_false
+      end
+
+      it "is not measured again when its size does not come from its content" do
+        tree, leaf, _ = fitted
+        leaf.width = Sizing.fixed 3
+        leaf.height = Sizing.fixed 1
+        tree.layout_if_needed
+        leaf.intrinsic = Box::Intrinsic.exact 6
+        leaf.lines = 4
+
+        expect(tree.content_changed?).to be_false
+      end
+
+      it "is not measured again while it is hidden" do
+        tree, leaf, _ = fitted
+        leaf.hidden = true
+        tree.layout_if_needed
+        leaf.intrinsic = Box::Intrinsic.exact 6
+
+        expect(tree.content_changed?).to be_false
+      end
+    end
+
     context "with verification on" do
       before_each { Layout::Tree.verify_invalidation = true }
       after_each { Layout::Tree.verify_invalidation = false }

@@ -336,6 +336,23 @@ Spectator.describe TermBuf::Widgets::TextArea do
     end
   end
 
+  describe "typed text and the bindings around it" do
+    it "types a letter the application binds" do
+      area = TextArea.new
+      made = app area
+      made.focus.focus area
+      fired = 0
+      made.keymap = made.keymap.merge(TermBuf::Widgets::Bindings.build do |map|
+        map.bind TermBuf::Key.parse("q"), "quit",
+          ->(_context : TermBuf::Widgets::Context) { fired += 1; nil }
+      end)
+      Fixtures.type made, "q"
+
+      expect(area.text).to eq "q"
+      expect(fired).to eq 0
+    end
+  end
+
   describe "the pointer" do
     it "puts the keyboard and the cursor where it was clicked" do
       area = TextArea.new "abcdef\nghij"

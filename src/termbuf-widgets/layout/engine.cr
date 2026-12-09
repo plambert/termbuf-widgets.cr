@@ -447,7 +447,7 @@ module TermBuf::Widgets::Layout
     # compresses the rest.
     private def leaf_extent(widget : Widget, policy : Unicode::WidthPolicy, axis : Axis) : Intrinsic
       case axis
-      in .x? then widget.intrinsic_width policy
+      in .x? then widget.measured_width = widget.intrinsic_width(policy)
       in .y? then Intrinsic.new 0, widget.rect.height
       end
     end
@@ -640,7 +640,9 @@ module TermBuf::Widgets::Layout
         # box wraps to what the box left it, and the inset is added back by the
         # fitting pass that follows.
         room = Math.max 0, widget.rect.width - inset_along(widget, Axis::X)
-        set_size widget, Axis::Y, Math.max(0, widget.height_for_width(room, policy))
+        rows = Math.max 0, widget.height_for_width(room, policy)
+        widget.measured_height = {room, rows}
+        set_size widget, Axis::Y, rows
       else
         widget.children.each { |child| wrap_text child, policy }
       end

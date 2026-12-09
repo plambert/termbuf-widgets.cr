@@ -193,6 +193,18 @@ module TermBuf::Widgets
     # The smallest this widget and its content can be, as `{width, height}`.
     getter min_size : {Int32, Int32} = {0, 0}
 
+    # What `#intrinsic_width` answered at the last layout, or `nil` before
+    # the first. Set by the engine for a leaf.
+    #
+    # :nodoc:
+    property measured_width : Layout::Intrinsic? = nil
+
+    # The width `#height_for_width` was asked at in the last layout and the rows
+    # it answered, or `nil` before the first. Set by the engine for a leaf.
+    #
+    # :nodoc:
+    property measured_height : {Int32, Int32}? = nil
+
     # :nodoc:
     def rect=(rect : Rect) : Rect
       @rect = rect
@@ -444,6 +456,43 @@ module TermBuf::Widgets
       end
 
       nil
+    end
+
+    # Whether *key* is one a person types as text: a character with no `Ctrl`,
+    # `Alt` or `Super` held. `Shift` is part of typing a capital.
+    def self.printable?(key : Key) : Bool
+      key.character? && !key.ctrl? && !key.alt? && !key.super?
+    end
+
+    # Whether this widget, holding the keyboard, takes *key* as typed text.
+    #
+    # A key this answers `true` for goes straight to `#handle`, ahead of every
+    # binding in the chain, the widget's own included. That is what keeps a
+    # letter bound on an ancestor or on the application from being stolen
+    # from a field. A key it answers `false` for meets the bindings first, as
+    # every key does by default. See `Router`.
+    #
+    # Answer `true` only for keys the widget consumes as text. `Field` and
+    # `TextArea` answer for every `.printable?` key, and `NumberField` for
+    # digits and the minus sign.
+    def takes_text?(key : Key) : Bool
+      false
+    end
+
+    # Whether this widget, or the widget with the keyboard under it, does
+    # something of its own with *key*.
+    #
+    # A binding that would take a key from wherever the keyboard is in a
+    # container asks this of the focused widget and each parent up to the
+    # container, and gives the key back with `Context#decline` when one says
+    # yes. `Dialog`'s default key is that binding. *key* goes to `#handle`
+    # then, so answer `true` only for a key `#handle` acts on.
+    #
+    # Every key `#takes_text?` takes, by default. `TextArea` adds `Enter`, which
+    # breaks the line, and its accept keys. `Form` adds `Enter` on a row that
+    # acts on it.
+    def claims_key?(key : Key) : Bool
+      takes_text? key
     end
 
     # What this widget does with an event no binding in the chain claimed.

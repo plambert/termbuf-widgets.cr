@@ -1,6 +1,17 @@
 require "../../spec_helper"
 require "./overlay_harness_spec"
 
+# A dialog that writes down the messages that reach it. A message from inside
+# a modal dialog stops at the dialog, which is the root of its focus scope.
+class RecordingDialog < TermBuf::Widgets::Dialog
+  getter heard = [] of TermBuf::Event
+
+  def handle(event : TermBuf::Event, context : TermBuf::Widgets::Context) : Nil
+    @heard << event if event.is_a? TermBuf::Widgets::Message
+    super
+  end
+end
+
 Spectator.describe TermBuf::Widgets::Dialog do
   alias Dialog = TermBuf::Widgets::Dialog
   alias Label = TermBuf::Widgets::Label
@@ -127,6 +138,75 @@ Spectator.describe TermBuf::Widgets::Dialog do
       ground.press "Right Space"
 
       expect(ground.of(Dialog::Closed).map &.result).to eq [1]
+    end
+
+    it "presses the default with Enter in a plain field, leaving its text" do
+      ground = Fixtures::Ground.new
+      field = TermBuf::Widgets::Field.new
+      dialog = Dialog.new "name", body: field, actions: {"OK", "Cancel"}
+      dialog.open ground.app
+      ground.app.focus.focus field
+      Fixtures.type ground.app, "yakko"
+      ground.press "Enter"
+
+      expect(ground.of(Dialog::Closed).map &.result).to eq [0]
+      expect(field.text).to eq "yakko"
+    end
+
+    it "leaves Enter to a text area, which breaks the line" do
+      ground = Fixtures::Ground.new
+      area = TermBuf::Widgets::TextArea.new "one"
+      dialog = Dialog.new "notes", body: area, actions: {"OK"}
+      dialog.open ground.app
+      ground.app.focus.focus area
+      ground.press "Enter"
+
+      expect(dialog.open?).to be_true
+      expect(area.text).to eq "one\n"
+    end
+
+    it "leaves Enter to a form's toggle row" do
+      ground = Fixtures::Ground.new
+      form = TermBuf::Widgets::Form.new actions: false, height: Sizing.fit
+      form.toggle "on", "Switch", value: false
+      dialog = Dialog.new "settings", body: form, actions: {"OK"}
+      dialog.open ground.app
+      form.row("on").try(&.target).try { |target| ground.app.focus.focus target }
+      ground.press "Enter"
+
+      expect(dialog.open?).to be_true
+      expect(form["on"]).to eq true
+    end
+
+    it "leaves Enter to a form that submits on it" do
+      ground = Fixtures::Ground.new
+      form = TermBuf::Widgets::Form.new height: Sizing.fit
+      field = TermBuf::Widgets::Field.new
+      form.add "name", field
+      dialog = RecordingDialog.new "name", body: form, actions: {"OK"}
+      dialog.open ground.app
+      ground.app.focus.focus field
+      Fixtures.type ground.app, "yakko"
+      ground.press "Enter"
+
+      submitted = dialog.heard.compact_map &.as?(TermBuf::Widgets::Form::Submitted)
+      expect(dialog.open?).to be_true
+      expect(submitted.map &.values).to eq [{"name" => "yakko"}]
+    end
+
+    it "presses the default from a form's text row that does not submit on Enter" do
+      ground = Fixtures::Ground.new
+      form = TermBuf::Widgets::Form.new actions: false, height: Sizing.fit
+      field = TermBuf::Widgets::Field.new
+      form.add "name", field
+      dialog = Dialog.new "name", body: form, actions: {"OK"}
+      dialog.open ground.app
+      ground.app.focus.focus field
+      Fixtures.type ground.app, "yakko"
+      ground.press "Enter"
+
+      expect(ground.of(Dialog::Closed).map &.result).to eq [0]
+      expect(field.text).to eq "yakko"
     end
 
     it "hides itself rather than leaving the tree" do

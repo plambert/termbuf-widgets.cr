@@ -18,7 +18,8 @@ module TermBuf::Widgets
   # `.install` binds `F1` and `?` under the whole application by merging them
   # into `App#keymap`, which leaves whatever was there. An application that
   # would rather bind it somewhere else can leave that alone and call `#open`
-  # from its own binding.
+  # from its own binding. A field with the keyboard still types `?`, because
+  # it takes printable keys ahead of the bindings. See `Widget#takes_text?`.
   class HelpOverlay < Dialog
     # One line: either the name of a group or a binding in it.
     record Row, keys : String, description : String, header : Bool = false
