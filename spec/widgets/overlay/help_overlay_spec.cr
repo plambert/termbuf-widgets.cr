@@ -142,6 +142,23 @@ Spectator.describe TermBuf::Widgets::HelpOverlay do
       expect(help.open?).to be_true
     end
 
+    it "leaves a question mark to a field with the keyboard" do
+      ground = Fixtures::Ground.new
+      field = TermBuf::Widgets::Field.new
+      ground.root.add field
+      help = Help.install ground.app
+      ground.lines
+      ground.app.focus.focus field
+      ground.press "?"
+
+      expect(field.text).to eq "?"
+      expect(help.open?).to be_false
+
+      ground.press "F1"
+
+      expect(help.open?).to be_true
+    end
+
     it "leaves the bindings that were already there" do
       ground = Fixtures::Ground.new
       Help.install ground.app

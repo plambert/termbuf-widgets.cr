@@ -35,6 +35,11 @@ module TermBuf::Widgets
         !@disabled
       end
 
+      # A disabled field takes nothing as text.
+      def takes_text?(key : Key) : Bool
+        !@disabled && super
+      end
+
       # Does what *key* means to the editor. An accepted line stays in the
       # field, since the form still holds it.
       def press(key : Key) : Nil

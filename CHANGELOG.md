@@ -7,6 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `Widget#takes_text?(key)` says whether a widget holding the keyboard takes a key as typed text.
+  `Widget.printable?` says whether a key is a character with no `Ctrl`, `Alt` or `Super` held.
+
+### Changed
+
+- A key the focused widget takes as text goes straight to its `#handle`, ahead of every binding in
+  the chain and the focus scope's. `Field` and `TextArea` take every printable key, and
+  `NumberField` digits and `-`. A letter bound on the application or on an ancestor, such as `q`,
+  `/` or the `?` from `HelpOverlay.install`, no longer steals typing from a field. A modified key,
+  a named key, and the next key of a sequence already under way still meet the bindings first. A
+  widget that binds a printable key around a field of its own now has the field decline that key,
+  the way `KeywordList::Entry` declines `,`.
+
 ## [0.12.0] - 2026-10-20
 
 ### Added

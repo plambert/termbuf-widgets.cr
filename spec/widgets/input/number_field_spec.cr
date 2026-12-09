@@ -165,6 +165,20 @@ Spectator.describe TermBuf::Widgets::NumberField do
       expect(field.text).to eq "100"
     end
 
+    it "types a digit the application binds, and leaves it a letter" do
+      field = NumberField.new value: 5, range: 0..100
+      made = app rooted(field)
+      fired = [] of String
+      made.keymap = made.keymap.merge(TermBuf::Widgets::Bindings.build do |map|
+        map.bind TermBuf::Key.parse("1"), "one", ->(_context : TermBuf::Widgets::Context) { fired << "1"; nil }
+        map.bind TermBuf::Key.parse("j"), "down", ->(_context : TermBuf::Widgets::Context) { fired << "j"; nil }
+      end)
+      Fixtures.type made, "1j"
+
+      expect(field.text).to eq "51"
+      expect(fired).to eq ["j"]
+    end
+
     it "puts the last value back when the text is not a number" do
       field = NumberField.new value: 5, range: 0..100
       root = rooted field

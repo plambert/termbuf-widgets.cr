@@ -91,6 +91,13 @@ module TermBuf::Widgets
   # sequence if the same matcher sees every key of it: feeding one keymap per
   # hop would throw away the prefix between hops. Whatever the matcher does not
   # claim is offered to each widget's `Widget#handle` in turn.
+  #
+  # Typed text is the exception. When the focused widget's
+  # `Widget#takes_text?` says yes to a key, the key skips every binding and
+  # goes straight to `Widget#handle`, so a `q` bound to quit on the
+  # application still types a `q` into a field. A sequence already under way
+  # keeps its claim on the next key. Keys with `Ctrl`, `Alt` or `Super` held
+  # are never text, so a binding on one of those fires as usual.
   class Router
     include Mailbox
 
@@ -130,7 +137,7 @@ module TermBuf::Widgets
       chain = chain_from start_of(event, from)
       context = Context.new self, event, chain.first?
 
-      return true if fired? event, chain, context
+      return true if !typed?(event, chain) && fired?(event, chain, context)
 
       chain.each do |widget|
         context.widget = widget
@@ -228,6 +235,17 @@ module TermBuf::Widgets
       end
 
       @tree.hit event.x, event.y
+    end
+
+    # Whether *event* is a key the focused widget takes as text, which goes to
+    # `Widget#handle` without any binding being asked.
+    private def typed?(event : Event, chain : Array(Widget)) : Bool
+      return false unless event.is_a? Events::Key
+
+      reset_on_focus_change
+      return false unless @matcher.pending.empty?
+
+      chain.first?.try(&.takes_text?(event.key)) || false
     end
 
     # Whether a binding claimed the key. Also true while the matcher is holding

@@ -212,6 +212,109 @@ Spectator.describe TermBuf::Widgets::Router do
     end
   end
 
+  describe "typed text" do
+    # A tree whose focused leaf takes text, with *key* bound to record "bound"
+    # on the leaf's parent.
+    def typing(bound : String) : {Router, Focus::Stack, Box, Array(String)}
+      router, focus, _, panel, leaf = nested
+      leaf.text_input = true
+      leaf.on_handle = ->(_event : TermBuf::Event, context : Context) { context.consume }
+      fired = [] of String
+      panel.keymap = Bindings.build do |map|
+        map.bind TermBuf::Key.parse(bound), "bound", ->(_context : Context) { fired << "bound"; nil }
+      end
+      {router, focus, leaf, fired}
+    end
+
+    it "goes to a widget that takes text ahead of a binding around it" do
+      router, _, leaf, fired = typing "q"
+
+      expect(router.dispatch(key('q'))).to be_true
+      expect(fired).to be_empty
+      expect(leaf.seen.size).to eq 1
+    end
+
+    it "goes ahead of the focus scope's binding" do
+      root = Box.new
+      leaf = target
+      leaf.text_input = true
+      leaf.on_handle = ->(_event : TermBuf::Event, context : Context) { context.consume }
+      root.add leaf
+      tree = TermBuf::Widgets::Layout::Tree.new root, Rect.full(20, 6)
+      tree.layout
+
+      fired = 0
+      scoped = Bindings.build do |map|
+        map.bind TermBuf::Key.character('?'), "help", ->(_context : Context) { fired += 1; nil }
+      end
+      focus = Focus::Stack.new(root, scoped)
+      focus.focus leaf
+      router = Router.new tree, focus
+
+      router.dispatch key('?')
+      expect(fired).to eq 0
+      expect(leaf.seen.size).to eq 1
+    end
+
+    it "takes a capital typed with Shift" do
+      router, _, leaf, fired = typing "Shift+Q"
+
+      router.dispatch keys("Shift+Q").first
+      expect(fired).to be_empty
+      expect(leaf.seen.size).to eq 1
+    end
+
+    it "leaves a modified key to the bindings" do
+      router, _, leaf, fired = typing "Alt+q"
+
+      router.dispatch keys("Alt+q").first
+      expect(fired).to eq ["bound"]
+      expect(leaf.seen).to be_empty
+    end
+
+    it "leaves a named key to the bindings" do
+      router, _, leaf, fired = typing "Enter"
+
+      router.dispatch keys("Enter").first
+      expect(fired).to eq ["bound"]
+      expect(leaf.seen).to be_empty
+    end
+
+    it "leaves a printable key to the bindings when the widget does not take text" do
+      router, _, leaf, fired = typing "q"
+      leaf.text_input = false
+
+      router.dispatch key('q')
+      expect(fired).to eq ["bound"]
+      expect(leaf.seen).to be_empty
+    end
+
+    it "lets a sequence under way finish on a printable key" do
+      router, _, leaf, fired = typing "Ctrl+x s"
+
+      first, second = keys "Ctrl+x s"
+      router.dispatch first
+      router.dispatch second
+
+      expect(fired).to eq ["bound"]
+      expect(leaf.seen).to be_empty
+    end
+
+    it "walks on up the chain when the widget leaves the key alone" do
+      router, _, root, panel, leaf = nested
+      leaf.text_input = true
+      fired = 0
+      panel.keymap = Bindings.build do |map|
+        map.bind TermBuf::Key.character('q'), "quit", ->(_context : Context) { fired += 1; nil }
+      end
+
+      expect(router.dispatch(key('q'))).to be_false
+      expect(fired).to eq 0
+      expect(leaf.seen.size).to eq 1
+      expect(root.seen.size).to eq 1
+    end
+  end
+
   describe "#active_bindings" do
     it "lists the chain innermost first, each with where it came from" do
       root = Box.new

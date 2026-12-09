@@ -136,6 +136,13 @@ module TermBuf::Widgets
       !@disabled
     end
 
+    # Digits and the minus sign are text here, ahead of any binding around the
+    # field. Every other key meets the bindings first, so a letter bound on a
+    # form or an application still reaches its binding.
+    def takes_text?(key : Key) : Bool
+      !@disabled && Widget.printable?(key) && (key.char.ascii_number? || key.char == '-')
+    end
+
     # Moves the value *count* steps, held to the range, and says so when it
     # moved. Steps from the typed text when that is an integer.
     def step_by(count : Int32) : Nil

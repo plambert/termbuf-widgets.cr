@@ -308,6 +308,14 @@ Bindings come first, all of them at once: the chain's keymaps go to one `Keymap:
 innermost first, because a multi-key binding is only a sequence if the same matcher sees every key
 of it. Whatever the matcher does not claim is offered to each widget's `Widget#handle` in turn.
 
+Typed text comes before the bindings. When the focused widget's `Widget#takes_text?` answers `true`
+for a key, the key skips every binding and goes straight to `#handle`. `Field` and `TextArea`
+answer `true` for every printable key, which is a character with no `Ctrl`, `Alt` or `Super` held,
+and `NumberField` for digits and `-`. So `q` bound to quit on the application still types a `q`
+into a field, and `?` from `HelpOverlay.install` still types a `?`. A modified key is never text,
+so `Ctrl+S` or `Alt+Enter` bound around a field fires as usual. A multi-key sequence already under
+way keeps its claim on the next key.
+
 `Context` is what a handler is told and how it answers:
 
 | Call | Does |
@@ -568,9 +576,9 @@ form.attach app        # the color row's picker opens on the app's screen
 The rows scroll in their own window, `Up` and `Down` move between them, and the help of the row
 with the keyboard shows under the window. A form narrower than `#narrow` puts its labels above the
 inputs. `form.enable "key", false` dims a row and takes it out of the tab order. A letter bound on
-the form, such as `j`, still types into a text row. A host that binds letters around the form
-checks `form.typing?`, or calls `form.type context` to hand the key to the row, before it acts on
-one.
+the form or the application, such as `j`, still types into a text row, because a text row's field
+takes printable keys ahead of the bindings. `form.typing?` says whether the row with the keyboard
+takes free text.
 
 A form grows to the height its parent has left, as every scrolling widget does. Inside a parent
 sized to fit, such as an overlay sized to its content, give it `height: Layout::Sizing.fit`, or it

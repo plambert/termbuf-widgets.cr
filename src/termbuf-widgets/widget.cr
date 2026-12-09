@@ -446,6 +446,27 @@ module TermBuf::Widgets
       nil
     end
 
+    # Whether *key* is one a person types as text: a character with no `Ctrl`,
+    # `Alt` or `Super` held. `Shift` is part of typing a capital.
+    def self.printable?(key : Key) : Bool
+      key.character? && !key.ctrl? && !key.alt? && !key.super?
+    end
+
+    # Whether this widget, holding the keyboard, takes *key* as typed text.
+    #
+    # A key this answers `true` for goes straight to `#handle`, ahead of every
+    # binding in the chain, the widget's own included. That is what keeps a
+    # letter bound on an ancestor or on the application from being stolen
+    # from a field. A key it answers `false` for meets the bindings first, as
+    # every key does by default. See `Router`.
+    #
+    # Answer `true` only for keys the widget consumes as text. `Field` and
+    # `TextArea` answer for every `.printable?` key, and `NumberField` for
+    # digits and the minus sign.
+    def takes_text?(key : Key) : Bool
+      false
+    end
+
     # What this widget does with an event no binding in the chain claimed.
     #
     # Call `Context#consume` to stop the event here; answering without

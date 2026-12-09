@@ -100,11 +100,11 @@ module TermBuf::Widgets
   # so an application can rebind them. Whatever else a row's widget binds, it
   # keeps.
   #
-  # A binding on a printable key fires before the row's widget sees the key.
-  # The form drops its own bindings on a key the row with the keyboard takes
-  # as text, so `j` bound on the form still types a `j` into a text row. A
-  # host that binds printable keys around the form asks `#typing?` or hands
-  # the key over with `#type`.
+  # A key the row's widget takes as text goes to the widget ahead of every
+  # binding, the form's and the application's included. See
+  # `Widget#takes_text?`. So `j` bound on the form or on the application
+  # still types a `j` into a text row, and a digit still goes into a number
+  # row. A letter at a number row meets the bindings first.
   #
   # ### Handing it over
   #
@@ -767,14 +767,10 @@ module TermBuf::Widgets
     # Whether *key* is one a person types as text: a character with no
     # `Ctrl`, `Alt` or `Super` held.
     def self.printable?(key : Key) : Bool
-      key.character? && !key.ctrl? && !key.alt? && !key.super?
+      Widget.printable? key
     end
 
     # Whether the row with the keyboard takes free text, as a text row does.
-    #
-    # A binding on a printable key fires before the row's widget sees the
-    # key. A host that binds one, such as `j` to move down, asks this or
-    # `#type` first so that the letter still goes into a text row.
     def typing? : Bool
       focused_row.try(&.typing?) || false
     end

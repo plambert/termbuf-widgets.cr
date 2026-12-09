@@ -167,6 +167,11 @@ module TermBuf::Widgets
       true
     end
 
+    # Every printable key is text here, ahead of any binding around the box.
+    def takes_text?(key : Key) : Bool
+      Widget.printable? key
+    end
+
     # The text as it stands, line breaks and all.
     def text : String
       @editor.text

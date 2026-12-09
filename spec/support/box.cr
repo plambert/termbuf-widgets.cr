@@ -40,6 +40,13 @@ module Fixtures
     # Whether focus can land here.
     property? focusable : Bool = false
 
+    # Whether the box takes printable keys as typed text, the way a field does.
+    property? text_input : Bool = false
+
+    def takes_text?(key : TermBuf::Key) : Bool
+      @text_input && TermBuf::Widgets::Widget.printable?(key)
+    end
+
     # Written into the box's own rectangle when it draws, so a renderer spec
     # can see where it landed and what it was allowed to cover.
     property mark : String? = nil

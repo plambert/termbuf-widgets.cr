@@ -359,6 +359,69 @@ Spectator.describe TermBuf::Widgets::Field do
     end
   end
 
+  describe "typed text and the bindings around it" do
+    def bound(app : Fixtures::TestApp, keys : String) : Array(String)
+      fired = [] of String
+      map = TermBuf::Widgets::Bindings.build do |bindings|
+        bindings.bind TermBuf::Key.parse(keys), "bound",
+          ->(_context : TermBuf::Widgets::Context) { fired << keys; nil }
+      end
+      app.keymap = app.keymap.merge map
+      fired
+    end
+
+    def wired : {Fixtures::TestApp, Field}
+      root = Fixtures::Box.new
+      made = Field.new
+      root.add made
+      app = Fixtures::TestApp.new root, 20, 4
+      app.frame
+      app.focus.focus made
+
+      {app, made}
+    end
+
+    it "types a letter the application binds" do
+      app, made = wired
+      fired = bound app, "q"
+      Fixtures.type app, "quit"
+
+      expect(made.text).to eq "quit"
+      expect(fired).to be_empty
+    end
+
+    it "types a letter an ancestor binds" do
+      app, made = wired
+      fired = [] of String
+      made.parent.try &.keymap = TermBuf::Widgets::Bindings.build do |map|
+        map.bind TermBuf::Key.parse("a"), "add",
+          ->(_context : TermBuf::Widgets::Context) { fired << "a"; nil }
+      end
+      Fixtures.type app, "a"
+
+      expect(made.text).to eq "a"
+      expect(fired).to be_empty
+    end
+
+    it "leaves a modified key to the application's binding" do
+      app, made = wired
+      fired = bound app, "Ctrl+Q"
+      Fixtures.press app, "Ctrl+Q"
+
+      expect(made.text).to be_empty
+      expect(fired).to eq ["Ctrl+Q"]
+    end
+
+    it "leaves an Alt key to the application's binding" do
+      app, made = wired
+      fired = bound app, "Alt+q"
+      Fixtures.press app, "Alt+q"
+
+      expect(made.text).to be_empty
+      expect(fired).to eq ["Alt+q"]
+    end
+  end
+
   describe "what it says when the line is over" do
     def wired : {Fixtures::TestApp, Field, Fixtures::Box}
       root = Fixtures::Box.new
