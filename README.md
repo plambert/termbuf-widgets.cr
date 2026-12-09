@@ -408,7 +408,7 @@ worked out from.
 | `Scrollable` | a panel that clips rather than compressing its children, so the edges do the cutting |
 | `VirtualList(T)` | a window over a `Rows(T)` source that holds no widget per row |
 | `Scrollbar` | where a `Scrolls` has got to, and a handle for moving it |
-| `Field` | one line to type on, with history, completion and a prompt |
+| `Field` | one line to type on, with history, completion and a prompt; says `Field::Changed` at every edit |
 | `PasteNotice` | a float saying a bracketed paste is arriving, so a long one is not a hung application |
 | `Border` | a box around a widget, with an optional title in the top edge |
 

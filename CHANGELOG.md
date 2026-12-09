@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `Widget#takes_text?(key)` says whether a widget holding the keyboard takes a key as typed text.
   `Widget.printable?` says whether a key is a character with no `Ctrl`, `Alt` or `Super` held.
+- `Field::Changed` carries the field and its text after every key or paste that changed the text,
+  completion included, which is what a live filter follows. Setting `#text` sends nothing.
+  `TextArea::Changed` already did the same for a text area.
 
 ### Changed
 
@@ -21,6 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a named key, and the next key of a sequence already under way still meet the bindings first. A
   widget that binds a printable key around a field of its own now has the field decline that key,
   the way `KeywordList::Entry` declines `,`.
+- A `Field` now emits `Field::Changed` as it is typed into. A parent that treated any message from
+  a field as the line being over should match `Field::Accepted` instead.
 
 ## [0.12.0] - 2026-10-20
 

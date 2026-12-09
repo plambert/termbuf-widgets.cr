@@ -319,7 +319,7 @@ Spectator.describe TermBuf::Widgets::Field do
       Fixtures.type app, "hi"
 
       expect(made.text).to eq "hi"
-      expect(root.seen).to be_empty
+      expect(root.seen.count(&.is_a?(TermBuf::Events::Key))).to eq 0
     end
 
     it "takes a paste" do
@@ -338,7 +338,7 @@ Spectator.describe TermBuf::Widgets::Field do
       app.pump
 
       expect(made.text).to eq "pasted"
-      expect(root.seen.map(&.class)).to eq [TermBuf::Events::Paste]
+      expect(root.seen.reject(TermBuf::Widgets::Message).map(&.class)).to eq [TermBuf::Events::Paste]
     end
 
     it "leaves anything that is not input alone" do
@@ -462,12 +462,84 @@ Spectator.describe TermBuf::Widgets::Field do
       expect(root.seen.count(&.is_a?(Field::EndOfInput))).to eq 1
     end
 
-    it "says nothing while the line is still being typed" do
+    it "says nothing of the line being over while it is still being typed" do
       app, _, root = wired
       Fixtures.type app, "one"
       app.pump
 
-      expect(root.seen.count(&.is_a?(TermBuf::Widgets::Message))).to eq 0
+      over = root.seen.count do |event|
+        event.is_a?(Field::Accepted) || event.is_a?(Field::Cancelled) || event.is_a?(Field::EndOfInput)
+      end
+      expect(over).to eq 0
+    end
+  end
+
+  describe "what it says as the text changes" do
+    def wired : {Fixtures::TestApp, Field, Fixtures::Box}
+      root = Fixtures::Box.new
+      made = Field.new
+      root.add made
+      app = Fixtures::TestApp.new root, 20, 4
+      app.frame
+      app.focus.focus made
+
+      {app, made, root}
+    end
+
+    def changes(root : Fixtures::Box) : Array(String)
+      root.seen.compact_map(&.as?(Field::Changed)).map &.text
+    end
+
+    it "says the text changed at every key that changed it" do
+      app, made, root = wired
+      Fixtures.type app, "ab"
+      Fixtures.press app, "Backspace"
+
+      expect(changes root).to eq ["a", "ab", "a"]
+      expect(root.seen.compact_map(&.as?(Field::Changed)).all?(&.field.same?(made))).to be_true
+    end
+
+    it "says nothing for a key that changed nothing" do
+      app, _, root = wired
+      Fixtures.type app, "ab"
+      Fixtures.press app, "Left"
+
+      expect(changes root).to eq ["a", "ab"]
+    end
+
+    it "says the text changed on a paste" do
+      app, _, root = wired
+      app.events.send TermBuf::Events::Paste.new("pasted", true)
+      app.pump
+
+      expect(changes root).to eq ["pasted"]
+    end
+
+    it "says the text changed when completion fills a word in" do
+      app, made, root = wired
+      made.completions = ->(_request : TermBuf::Widgets::Completion::Request) do
+        TermBuf::Widgets::Completion::Result.new ["alpha"]
+      end
+      Fixtures.type app, "al"
+      Fixtures.press app, "Tab"
+
+      expect(changes(root).last).to eq "alpha"
+    end
+
+    it "says nothing when the text is set from outside" do
+      app, made, root = wired
+      made.text = "set"
+      app.pump
+
+      expect(changes root).to be_empty
+    end
+
+    it "says the field is empty after the line is handed over" do
+      app, _, root = wired
+      Fixtures.type app, "a"
+      Fixtures.press app, "Enter"
+
+      expect(changes root).to eq ["a", ""]
     end
   end
 end
