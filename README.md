@@ -508,6 +508,10 @@ table column carries a header, a `Layout::Sizing`, an alignment, a block answeri
 in it and an optional block for the style to draw that in. Cells are cut with an ellipsis and
 measured under the tree's width policy, so a row with an emoji in it still lines up.
 
+`Table#rows=` points a table at new rows and lays it out again. The selection is held inside them,
+and a selection that had to move is brought into view and says `Table::Selected`. `VirtualList#rows=`
+holds its selection the same way.
+
 `Nodes#leaf?` is asked separately from `#children` so that the expensive question is asked only for
 a node somebody opened. Children are asked for once, the first time a node is expanded.
 

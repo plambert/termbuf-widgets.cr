@@ -180,6 +180,38 @@ Spectator.describe TermBuf::Widgets::VirtualList do
     end
   end
 
+  describe "new rows" do
+    it "holds the selection inside fewer rows and brings it into view" do
+      made = settle list(20), 6, 4
+      made.select 18
+
+      made.rows = Rows.of(%w[a b c])
+
+      expect(made.selected).to eq 2
+      expect(made.current).to eq "c"
+      expect(made.visible_range).to contain 2
+    end
+
+    it "leaves a selection that still fits" do
+      made = settle list(20), 6, 4
+      made.select 1
+
+      made.rows = Rows.of(%w[a b c])
+
+      expect(made.selected).to eq 1
+    end
+
+    it "goes to the top for no rows" do
+      made = settle list(20), 6, 4
+      made.select 5
+
+      made.rows = Rows.of([] of String)
+
+      expect(made.selected).to eq 0
+      expect(made.current).to be_nil
+    end
+  end
+
   describe "the scroll margin" do
     alias Margin = TermBuf::Widgets::Scrolls::Margin
 

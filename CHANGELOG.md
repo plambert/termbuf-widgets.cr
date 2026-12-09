@@ -43,6 +43,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   row, or on a text row of a form that submits on `Enter`, goes to the form. A plain `Field` and
   everything else still press the default action.
 
+### Fixed
+
+- `Table#rows=` holds the selection inside the new rows. A selection that had to move is brought
+  into view and emits `Table::Selected`, unless no rows are left. The table is laid out again, so
+  one sized to fit follows the number of rows. `VirtualList#rows=` holds its selection the same
+  way.
+
 ## [0.12.0] - 2026-10-20
 
 ### Added
