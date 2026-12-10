@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `#handle` as though nothing were bound. `Widget#claims_key?` says whether the widget with the
   keyboard acts on a key itself. It answers for every key `#takes_text?` takes. `TextArea` adds
   `Enter` and its accept keys, and `Form` adds `Enter` on a row that acts on it.
+- `Table#refresh` reads the source again after it changed its own rows, as a `Rows::Held` does
+  when the application edits its array. It does what `#rows=` does with the same source, and a
+  `DataGrid` sorts the rows again.
 
 ### Changed
 
@@ -54,6 +57,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   again and lays the tree out when the answer differs from the last layout's.
   `Layout::Tree#content_changed?` asks the same question. A clean frame costs one measurement per
   such leaf.
+- `DataGrid#rows=` sorts the new rows by the column the grid is sorted by. The sort order no longer
+  describes the old rows, so fewer rows read without raising, more rows each show once, and new
+  cells come out in order. The selection stays on the same source index where the new rows have
+  one, and rows picked past the end are dropped.
 
 ## [0.12.0] - 2026-10-20
 

@@ -391,6 +391,15 @@ module TermBuf::Widgets
       rows
     end
 
+    # Reads the source again after it changed its own rows, as a `Rows::Held`
+    # does when the application edits its array.
+    #
+    # Does what `#rows=` does with the same source. A `DataGrid` sorts the
+    # rows again.
+    def refresh : Nil
+      self.rows = @rows
+    end
+
     private def hold_selection : Nil
       count = @rows.size
       wanted = count.zero? ? 0 : @selected.clamp(0, count - 1)

@@ -24,6 +24,11 @@ module TermBuf::Widgets
   #
   # Indices in messages and in `#selected_indices` are the source's, not the
   # order on screen, so they still mean the same row after a sort.
+  #
+  # `#rows=` sorts the new rows by the column the grid is sorted by. A source
+  # that changes its own rows, such as a `Rows::Held` whose array the
+  # application edits, leaves the sort order describing rows that are gone;
+  # call `#refresh` after such a change to sort them again.
   class DataGrid(T) < Table(T)
     # What a selection covers.
     enum Selection
@@ -133,6 +138,22 @@ module TermBuf::Widgets
       return index unless order
 
       order.index index
+    end
+
+    # Points the grid at a different source of rows, sorted by the column it
+    # is sorted by.
+    #
+    # The selection stays on the same source index while the new rows still
+    # have one there, and is otherwise held inside them as a `Table` holds
+    # it. Rows picked past the end of the new rows are dropped.
+    def rows=(rows : Rows(T)) : Rows(T)
+      held = self.rows.empty? ? nil : source_index(selected)
+      @rows = rows
+      column = @sort_column
+      @order = column ? order_for(column, @sort_direction) : nil
+      @picked.select! &.< rows.size
+      restore held if held && held < rows.size
+      super
     end
 
     # Sorts the rows by what *column* says about them.

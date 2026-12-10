@@ -188,6 +188,110 @@ Spectator.describe TermBuf::Widgets::DataGrid do
     end
   end
 
+  describe "new rows under a sort" do
+    def shown(made : DataGrid(String)) : Array(String)
+      (0...made.rows.size).map { |index| made.row_at index }
+    end
+
+    it "sorts fewer rows and reads every one of them" do
+      made = settle grid(%w[delta alpha charlie bravo])
+      made.sort_by 2
+      made.rows = Rows.of(%w[echo bravo])
+
+      expect(shown(made)).to eq %w[bravo echo]
+      expect((0...2).map { |index| made.source_index index }).to eq [1, 0]
+    end
+
+    it "shows every one of more rows once, in order" do
+      made = settle grid(%w[delta alpha])
+      made.sort_by 2
+      made.rows = Rows.of(%w[delta alpha foxtrot charlie bravo echo])
+
+      expect(shown(made)).to eq %w[alpha bravo charlie delta echo foxtrot]
+      expect((0...6).map { |index| made.source_index(index) }.sort!).to eq [0, 1, 2, 3, 4, 5]
+    end
+
+    it "sorts the same number of rows by their new cells" do
+      made = settle grid(%w[delta alpha charlie bravo])
+      made.sort_by 2, DataGrid::Order::Descending
+      made.rows = Rows.of(%w[kilo lima juliet mike])
+
+      expect(shown(made)).to eq %w[mike lima kilo juliet]
+      expect(made.sort_column).to eq 2
+    end
+
+    it "keeps the selection on its source index when fewer rows still have it" do
+      made = settle grid(%w[delta alpha charlie bravo])
+      made.sort_by 2
+      made.select 3
+      made.rows = Rows.of(%w[echo bravo])
+
+      expect(made.selected).to eq 1
+      expect(made.current).to eq "echo"
+    end
+
+    it "holds the selection inside fewer rows that lack its source index" do
+      made = settle grid(%w[delta alpha charlie bravo])
+      made.sort_by 2
+      made.select 2
+      made.rows = Rows.of(%w[echo bravo])
+
+      expect(made.selected).to eq 1
+      expect(made.current).to eq "echo"
+    end
+
+    it "keeps the selection on its source index among more rows" do
+      made = settle grid(%w[delta alpha])
+      made.sort_by 2
+      made.select 1
+      made.rows = Rows.of(%w[delta alpha foxtrot charlie bravo echo])
+
+      expect(made.selected).to eq 3
+      expect(made.current).to eq "delta"
+    end
+
+    it "keeps the selection on its source index among new cells" do
+      made = settle grid(%w[delta alpha charlie bravo])
+      made.sort_by 2
+      made.select 0
+      made.rows = Rows.of(%w[kilo zulu juliet mike])
+
+      expect(made.current).to eq "zulu"
+      expect(made.selected).to eq 3
+    end
+
+    it "drops picked rows past the end of fewer rows" do
+      made = grid %w[delta alpha charlie bravo]
+      made.selection = DataGrid::Selection::Multi
+      settle made
+      made.toggle 1
+      made.toggle 3
+      made.rows = Rows.of(%w[echo bravo])
+
+      expect(made.selected_indices).to eq [1]
+    end
+
+    it "sorts again on refresh after the source changed its own rows" do
+      items = %w[delta alpha charlie bravo]
+      made = settle grid(items)
+      made.sort_by 2
+      made.select 0
+      items.delete "bravo"
+      items << "echo" << "able"
+      made.refresh
+
+      expect(shown(made)).to eq %w[able alpha charlie delta echo]
+      expect(made.current).to eq "alpha"
+    end
+
+    it "uses the source's own order with no sort" do
+      made = settle grid(%w[delta alpha])
+      made.rows = Rows.of(%w[charlie bravo])
+
+      expect(shown(made)).to eq %w[charlie bravo]
+    end
+  end
+
   describe "picking more than one row" do
     it "answers the row it is on when it selects rows" do
       made = settle grid
