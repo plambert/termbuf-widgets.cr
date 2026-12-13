@@ -75,6 +75,16 @@ module TermBuf::Widgets
     # own quit key or its resize bookkeeping from.
     property on_event : Proc(Event, Nil)? = nil
 
+    # Called at the start of every `#frame`, before layout. Where a program
+    # copies its own state onto widgets, so the frame lays out and draws what
+    # it changed.
+    #
+    # The hook may add, remove or hide widgets; the frame lays out the tree
+    # and rebuilds the tab order after it. Messages it posts to the router are
+    # delivered by the next `#pump`, not by this frame. An exception it raises
+    # propagates out of `#frame`.
+    property before_frame : Proc(Nil)? = nil
+
     # Where a widget's pictures go, or `nil` for an application that has none.
     # `TermBuf::Terminal#images` is one.
     property images : ImageStore? = nil
@@ -147,6 +157,8 @@ module TermBuf::Widgets
     # Lays out whatever changed, draws the frame, and answers where the
     # terminal's cursor belongs, or `nil` to hide it.
     def frame : {Int32, Int32}?
+      @before_frame.try &.call
+
       # The flag that says the tree has to be laid out again is the same flag
       # that says the tab order is stale: adding a widget, taking one out and
       # hiding one are all invalidations.

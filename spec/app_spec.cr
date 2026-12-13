@@ -76,6 +76,74 @@ Spectator.describe TermBuf::Widgets::App do
     end
   end
 
+  describe "#before_frame" do
+    it "runs once per frame, for both overloads" do
+      app = Fixtures::TestApp.new Label.new("hi"), 6, 2
+      calls = 0
+      app.before_frame = -> { calls += 1; nil }
+
+      app.frame
+      expect(calls).to eq 1
+
+      app.frame { }
+      expect(calls).to eq 2
+    end
+
+    it "runs before layout and drawing" do
+      root = Box.new
+      leaf = Fixtures::Recorder.new Box::Intrinsic.exact(2), 1
+      root.add leaf
+
+      app = Fixtures::TestApp.new root, 6, 2
+      app.before_frame = -> { leaf.log << "hook"; nil }
+      app.frame
+
+      expect(leaf.log.first).to eq "hook"
+      expect(leaf.log).to contain "layout", "draw"
+    end
+
+    it "shows what it changed in the same frame" do
+      label = Label.new "old"
+      app = Fixtures::TestApp.new label, 6, 2
+      app.frame
+
+      app.before_frame = -> { label.text = "new"; nil }
+      expect(Fixtures.frame(app)).to eq ["new", ""]
+    end
+
+    it "puts a widget it adds in the tab order of the same frame" do
+      root = Box.new
+      first = Box.sized 2, 1
+      first.focusable = true
+      root.add first
+
+      app = Fixtures::TestApp.new root, 10, 4
+      app.frame
+      app.focus.focus first
+
+      late = Box.sized 2, 1
+      late.focusable = true
+      app.before_frame = -> do
+        root.add late unless late.parent
+        nil
+      end
+
+      app.frame
+      Fixtures.press app, "Tab"
+
+      expect(app.focused).to be late
+    end
+
+    it "draws as before when no hook is set" do
+      root = Box.new
+      root.add Label.new("one"), Label.new("two")
+
+      app = Fixtures::TestApp.new root, 6, 3
+      expect(app.before_frame).to be_nil
+      expect(Fixtures.frame(app)).to eq ["one", "two", ""]
+    end
+  end
+
   describe "#pump" do
     it "takes everything waiting and nothing more" do
       app = Fixtures::TestApp.new Label.new("hi"), 6, 2
@@ -283,6 +351,23 @@ Spectator.describe TermBuf::Widgets::App do
 
       expect(app.keymap.bindings.map &.to_s).to eq ["Tab", "Shift+Tab", "F5"]
       expect(app.focus.scopes.first.keymap).to be app.keymap
+    end
+  end
+end
+
+module Fixtures
+  # A box that writes down when the tree measures it and when it draws.
+  class Recorder < Box
+    getter log = [] of String
+
+    def height_for_width(width : Int32, policy : TermBuf::Unicode::WidthPolicy) : Int32
+      @log << "layout"
+      super
+    end
+
+    def draw(view : TermBuf::View) : Nil
+      @log << "draw"
+      super
     end
   end
 end
