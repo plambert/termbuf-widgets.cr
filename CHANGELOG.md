@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-13
+
 ### Added
 
 - `Widget#takes_text?(key)` says whether a widget holding the keyboard takes a key as typed text.
@@ -24,6 +26,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Table#refresh` reads the source again after it changed its own rows, as a `Rows::Held` does
   when the application edits its array. It does what `#rows=` does with the same source, and a
   `DataGrid` sorts the rows again.
+- `App#before_frame` runs at the start of every `#frame`, before layout, which is where a program
+  copies its own state onto widgets. What it changes is laid out and drawn in that frame, and a
+  widget it adds is in the tab order. Messages it posts to the router are delivered by the next
+  `#pump`.
 
 ### Changed
 
